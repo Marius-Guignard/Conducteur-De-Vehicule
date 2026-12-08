@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conducteur de véhicule</title>
+<script>(function(){var box;function show(t){try{if(!box){box=document.createElement('div');box.style.cssText='position:fixed;left:10px;right:10px;bottom:10px;z-index:99999;background:#300;color:#fff;font:13px monospace;padding:10px;border:2px solid #f55;white-space:pre-wrap;max-height:40%;overflow:auto;user-select:text';(document.body||document.documentElement).appendChild(box);}box.textContent+=t+"\n";}catch(e){}}
+window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName&&!e.message){if(t.tagName==='SCRIPT'){show('Chargement impossible : '+(t.src||'').split('/').pop()+'\n-> Decompressez d abord le ZIP (clic droit > Extraire tout), puis ouvrez JOUER.html depuis le dossier extrait.');}return;}if(!e.message&&!e.filename)return;show('Erreur : '+(e.message||'')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''));},true);
+window.addEventListener('unhandledrejection',function(e){show('Erreur (promesse) : '+((e.reason&&e.reason.message)||e.reason));});
+setTimeout(function(){if(!window.THREE)show('three.min.js non charg\u00e9');else if(!window.__L7)show("Le jeu n'a pas d\u00e9marr\u00e9 (game.js)");},8000);})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+:root{
+  --panel:rgba(16,19,23,.6); --line:rgba(255,255,255,.16);
+  --ink:#f4f6f3; --mute:#aab3ad; --amber:#ffb000; --ok:#3aa64a; --red:#e0442f; --bar:#f39a1e;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#1a1d20;color:var(--ink);
+  font-family:Overpass,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:2}
+button{font-family:inherit}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* minimap */
+#miniWrap{top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:150px;height:150px;transform-origin:top left}
+#mini{width:150px;height:150px;border-radius:50%;border:3px solid rgba(255,255,255,.9);box-shadow:0 4px 16px rgba(0,0,0,.45);display:block;box-sizing:border-box}
+.zb{position:absolute;width:26px;height:26px;background:#0d0f11;color:#fff;border:1px solid #3a3f44;font-weight:900;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+#zOut{right:-32px;top:58px}#zIn{right:-32px;top:92px}#zFit{right:4px;bottom:-6px}
+#zFit svg{width:15px;height:15px}
+#chips{position:absolute;top:166px;left:0;display:flex;flex-wrap:wrap;gap:6px;width:250px}
+#money{color:#9fe0b2}#money.neg{color:#ff8a78}
+#money.pop{animation:mpop .6s ease-out}@keyframes mpop{0%{transform:scale(1.25);color:#fff}100%{transform:scale(1)}}
+#linesList{display:grid;gap:8px;margin-top:14px}
+.lineItem{display:flex;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #333b40;background:#161b1e;color:#fff;cursor:pointer;font-family:inherit}
+.lineItem:hover,.lineItem:focus-visible{border-color:#ffb000}
+.lnum{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:8px;font-weight:900;font-size:22px;color:#fff}
+.ltxt{display:grid;gap:3px;min-width:0}.ltxt b{font-size:15px}.ltxt small{font-size:11px;color:var(--mute);line-height:1.35}
+#fuelDlg .card{width:min(420px,100%)}
+#fuelDlg .fdInfo{display:grid;gap:4px;margin-top:12px;font-size:15px}
+#fuelDlg .fdInfo b{font-family:"Overpass Mono",monospace}
+.fdBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.fdBtns .go{margin:0}.go:disabled{opacity:.45;cursor:not-allowed}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:grid;line-height:1.1}
+.chip small{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.chip b{font-family:"Overpass Mono",monospace;font-size:14px;font-variant-numeric:tabular-nums}
+
+/* left round buttons */
+#roundBtns{left:18px;top:calc(245px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:repeat(2,56px);gap:14px;transform-origin:top left}
+.rb{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.4);display:grid;place-items:center;cursor:pointer;color:#fff;padding:0;backdrop-filter:blur(2px)}
+.rb svg{width:28px;height:28px}
+.rb.on{background:rgba(58,166,74,.8);border-color:#8fe39a}
+
+/* top centre */
+#topC{top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:8px}
+#exitBtn{height:30px;box-sizing:border-box;display:flex;align-items:center;gap:6px;background:rgba(10,12,14,.72);color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 11px;font-weight:800;font-size:13px;letter-spacing:.06em;cursor:pointer}
+#exitBtn svg{width:18px;height:18px}
+#stopRow{display:flex;gap:8px;align-items:stretch}
+#topBar{display:flex;gap:6px;align-items:center}
+.tb{display:flex;align-items:center;gap:6px;height:30px;background:rgba(10,12,14,.72);color:#fff;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-weight:800;font-size:12px;letter-spacing:.06em;cursor:pointer}
+.tb svg{width:16px;height:16px}
+.tb.on{background:#1f8a5b;border-color:#5fd39a}
+#playBtn{padding:0 9px;background:var(--amber);color:#111;border-color:var(--amber)}
+#muteBtn.off{opacity:.45}
+#soundPanel{position:absolute;top:40px;left:50%;transform:translateX(-50%);z-index:4;width:280px;background:rgba(12,15,18,.94);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:9px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.spRow{display:grid;grid-template-columns:62px 1fr 34px;align-items:center;gap:8px;font-size:12px;font-weight:700}
+.spRow input{accent-color:var(--bar);width:100%}
+.spRow b{font-family:"Overpass Mono",monospace;font-size:12px;text-align:right}
+.spChk{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700}
+.spChk input{accent-color:var(--bar)}
+.spBtns{display:flex;gap:6px;flex-wrap:wrap}
+#engName{margin:0;font-size:11px;color:var(--mute)}
+#searchPanel{position:absolute;top:40px;left:50%;transform:translateX(-50%);z-index:4;width:min(360px,calc(100vw - 32px));background:rgba(12,15,18,.95);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#searchInput{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:6px;border:1px solid #3a4045;background:#1b2024;color:#fff;font:700 15px Overpass,sans-serif}
+#searchInput:focus{outline:2px solid var(--amber)}
+#searchFrom{margin:0;font-size:11px;color:var(--mute)}
+#searchResults{max-height:min(46vh,340px);overflow:auto;display:grid;gap:2px}
+.sr-item{display:flex;justify-content:space-between;align-items:baseline;gap:8px;text-align:left;background:transparent;border:0;border-radius:5px;color:#fff;padding:7px 8px;cursor:pointer;font:600 14px Overpass,sans-serif}
+.sr-item:hover,.sr-item:focus-visible{background:#26303a}
+.sr-item i{font-style:normal;color:var(--mute);font-size:12px}
+.sr-item small{color:#9fd8b0;font-size:11px;white-space:nowrap}
+.sr-empty{margin:6px;color:var(--mute);font-size:13px}
+#homeBtn{justify-content:center}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+#flash.on{animation:fl .5s ease-out}
+@keyframes fl{0%{opacity:.9}100%{opacity:0}}
+#musicName{max-width:150px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sign{background:#070808;border:2px solid #262a2a;border-radius:6px;padding:5px 10px;display:grid;gap:1px;min-width:0;max-width:min(380px,calc(100vw - 560px))}
+.led{font-family:"Overpass Mono",monospace;font-weight:700;color:var(--amber);text-shadow:0 0 7px rgba(255,176,0,.55);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stopName{font-size:14px}#stopInfo,#turnInfo{font-size:11px;opacity:.85}
+#doorBtn{flex:none;width:50px;border-radius:8px;background:rgba(10,12,14,.72);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;padding:0;color:#fff}
+#doorBtn svg{width:32px;height:32px}
+#doorBtn .lp,#doorBtn .rp{transition:transform .35s ease}
+#doorBtn.open{background:var(--amber);color:#111;border-color:var(--amber)}
+#doorBtn.open .lp{transform:translateX(-5px)}#doorBtn.open .rp{transform:translateX(5px)}
+
+/* right cluster */
+#rightC{top:calc(8px + env(safe-area-inset-top,0px));right:12px;display:grid;justify-items:end;gap:9px;transform-origin:top right}
+#gaugeRow{display:flex;align-items:center;gap:6px}
+#excl{width:44px;height:44px;border-radius:8px;background:var(--red);color:#fff;font-weight:900;font-size:34px;display:grid;place-items:center;visibility:hidden;box-shadow:0 0 18px rgba(224,68,47,.6)}
+#excl.show{visibility:visible;animation:flash .5s steps(2) infinite}
+@keyframes flash{50%{background:#fff;color:var(--red)}}
+#fuel{width:46px;height:92px}
+#speedo{width:190px;height:190px}
+#iconRow{display:flex;gap:16px;padding-right:18px}
+.ib{background:none;border:0;color:#fff;cursor:pointer;padding:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.ib svg{width:34px;height:30px}
+.ib.on{color:var(--amber)}
+#assist{display:flex;gap:7px}
+.ab{background:var(--ok);color:#fff;font-weight:800;font-size:11px;letter-spacing:.04em;padding:8px 0;width:44px;border:1px solid rgba(255,255,255,.25);border-radius:2px;cursor:pointer}
+.ab.off{background:#565c61;color:#c9cfcb}
+#shRow{display:flex;align-items:center;gap:8px;width:204px}
+#shBar{position:relative;flex:1;height:14px;background:#1c2024;border:1px solid rgba(255,255,255,.3)}
+#shFill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--bar),#ffc15a)}
+#shBar span{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;text-shadow:0 1px 2px #000}
+#shRange{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+#shVal{font-family:"Overpass Mono",monospace;font-size:13px;min-width:2.4ch;text-align:right}
+#csRow{display:flex;align-items:center;gap:6px;width:204px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#e8ece9;text-shadow:0 1px 2px #000;cursor:pointer}
+#csRow input{accent-color:var(--bar);width:15px;height:15px;margin:0}
+#gearPanel{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#gearBox{display:grid;grid-template-columns:repeat(4,24px);gap:3px}
+#gearBox button{width:24px;height:21px;padding:0;border-radius:4px;border:1px solid #3a4045;background:#20262a;color:var(--mute);font:800 11px "Overpass Mono",monospace;cursor:pointer}
+#gearBox button.sel{background:var(--amber);color:#111;border-color:var(--amber)}
+.unit{font-size:9px;color:var(--mute);letter-spacing:.12em}
+#energyPanel{display:grid;gap:3px;width:204px;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.epHead{display:flex;justify-content:space-between;gap:6px;font-size:8.5px;font-weight:800;letter-spacing:.06em;color:#9fc4ff}
+.epHead b{color:#7fe0ab}
+.epRow{display:grid;grid-template-columns:78px 1fr auto;align-items:center;gap:6px}
+.epRow b{font-family:"Overpass Mono",monospace;font-size:13px;text-align:right;grid-column:3}
+.epBar{height:7px;border-radius:3px;background:#2a3034;overflow:hidden}
+#epBat{height:100%;width:70%;background:#3aa64a}
+.modeRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.modeRow.three{grid-template-columns:repeat(3,1fr)}
+.modeBtn{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #333b40;background:#161b1e;color:#fff;cursor:pointer;font-family:inherit}
+.modeBtn b{font-size:15px}.modeBtn small{font-size:11px;color:var(--mute);line-height:1.35}
+.ctrlBtn{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #333b40;background:#161b1e;color:#fff;cursor:pointer;font-family:inherit}
+.ctrlBtn b{font-size:15px}.ctrlBtn small{font-size:11px;color:var(--mute);line-height:1.35}
+.ctrlBtn.sel{border-color:#ffb000;background:#2a2110;box-shadow:inset 0 0 0 1px #ffb000}
+#apPanel{width:204px;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;display:grid;gap:4px}
+#apPanel .ph{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#apBtn{font:800 11px "Overpass Mono",monospace;padding:3px 7px;border-radius:4px;border:1px solid #3a4045;background:#20262a;color:var(--mute);cursor:pointer}
+#apBtn.on{background:#1f8a5b;border-color:#5fd39a;color:#fff}
+#apPanel.on{border-color:#5fd39a;box-shadow:0 0 12px rgba(95,211,154,.35)}
+.apRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}.apRow input{accent-color:#3aa64a;width:100%}.apRow b{font-family:"Overpass Mono",monospace;font-size:13px}
+#apState{color:#9fe0b2;letter-spacing:.04em;text-transform:none;font-size:10px}
+#pwrPanel{width:204px;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;display:grid;gap:4px}
+#pwrPanel .ph{display:flex;justify-content:space-between;align-items:baseline}
+#pwrVal{font-family:"Overpass Mono",monospace;font-size:18px;font-weight:700;white-space:nowrap}
+#pwrBar{position:relative;height:9px;border-radius:3px;background:#2a3034;overflow:hidden}
+#pwrFill{position:absolute;top:0;bottom:0;background:var(--amber)}
+#pwrZero{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
+.verGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.verCol{display:grid;gap:6px;align-content:start;padding:8px;border-radius:10px;border:1px solid #2c3236;background:#12161a}
+.verHead{font-weight:900;font-size:15px;display:grid;gap:1px;padding:2px 4px 4px}.verHead small{font-weight:600;font-size:11px;color:var(--mute)}
+.busPick{display:grid;gap:2px;text-align:left;padding:9px 11px;border-radius:8px;border:1px solid #333b40;background:#181d21;color:#fff;cursor:pointer;font-family:inherit}
+.busPick b{font-size:14px}.busPick small{font-size:11px;color:var(--mute);line-height:1.3}
+.busPick.sel{border-color:#22c55e;background:#10261a;box-shadow:inset 0 0 0 1px #22c55e}
+@media (max-width:520px){.verGrid{grid-template-columns:1fr}}
+.verBtn{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #333b40;background:#161b1e;color:#fff;cursor:pointer;font-family:inherit}
+.verBtn b{font-size:15px}.verBtn small{font-size:11px;color:var(--mute);line-height:1.35}
+.verBtn.sel{border-color:#22c55e;background:#10261a;box-shadow:inset 0 0 0 1px #22c55e}
+.modeBtn.sel{border-color:#3b9dff;background:#12233a;box-shadow:inset 0 0 0 1px #3b9dff}
+#paxPanel{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#pax{font-family:"Overpass Mono",monospace;font-size:15px;font-variant-numeric:tabular-nums}
+#comfortBar{width:80px;height:6px;border-radius:3px;background:#2a3034;overflow:hidden}
+#comfortFill{height:100%;width:100%;background:var(--ok);transition:width .2s}
+.col{display:grid;gap:3px}
+
+#prompt{left:50%;transform:translateX(-50%);bottom:calc(26px + env(safe-area-inset-bottom,0px));font-weight:800;font-size:16px;
+  background:rgba(7,8,8,.8);padding:6px 14px;border-radius:6px;color:var(--amber);white-space:nowrap;pointer-events:none}
+#predInfo{left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));font-weight:800;font-size:12px;color:#fff;background:rgba(7,8,8,.7);padding:3px 10px;border-radius:5px;pointer-events:none;white-space:nowrap}
+#predWarn{left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom,0px));font-weight:900;font-size:15px;letter-spacing:.04em;text-transform:uppercase;background:#e0442f;color:#fff;padding:5px 14px;border-radius:6px;pointer-events:none;animation:flash .6s steps(2) infinite}
+#policeBar{left:50%;transform:translateX(-50%);top:calc(122px + env(safe-area-inset-top,0px));font-weight:900;font-size:15px;letter-spacing:.06em;color:#fff;padding:6px 16px;border-radius:6px;pointer-events:none;animation:pol .5s steps(2) infinite;white-space:nowrap}
+@keyframes pol{0%{background:#d8262b}50%{background:#1d4fd8}}
+#toasts{top:calc(160px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none}
+.toast{font-weight:800;font-size:15px;padding:6px 14px;border-radius:6px;background:rgba(7,8,8,.85);animation:tin .25s ease-out;white-space:nowrap}
+.toast.good{color:#7fe0ab}.toast.bad{color:#ff8a78}.toast.info{color:var(--ink)}
+@keyframes tin{from{transform:translateY(-8px);opacity:0}}
+
+#touch{display:none}
+@media (pointer:coarse){#touch{display:block}#prompt{bottom:calc(128px + env(safe-area-inset-bottom,0px))}}
+.pad{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;z-index:3}
+.pad button{width:62px;height:92px;border-radius:12px;border:1px solid var(--line);background:rgba(14,17,19,.6);color:var(--ink);font-weight:900;font-size:22px;touch-action:none}
+.pad button.p{height:100px;font-size:12px;letter-spacing:.06em}
+.pad button.active{background:var(--amber);color:#111}
+#padL{left:16px}#padR{right:16px}
+
+/* narrow windows (side panel): icon-only top buttons so nothing overlaps the minimap or the speedometer */
+@media (max-width:1250px){.tb,#exitBtn{font-size:0;gap:0;padding:0 9px}.tb svg,#exitBtn svg{width:18px;height:18px}#musicName{max-width:80px}}
+@media (max-width:1100px){#rightC{transform:scale(.72)}#sign{max-width:calc(100vw - 520px)}}
+@media (max-height:640px),(max-width:900px){#rightC{transform:scale(.8)}#roundBtns{top:calc(228px + env(safe-area-inset-top,0px))}}
+@media (max-width:700px){
+  #rightC{transform:scale(.6)} #miniWrap{transform:scale(.72)} #roundBtns{transform:scale(.8);top:calc(190px + env(safe-area-inset-top,0px))}
+  #topC{top:calc(4px + env(safe-area-inset-top,0px))} #sign{max-width:calc(100vw - 300px)} #exitBtn{padding:3px 8px}
+  #toasts{top:calc(110px + env(safe-area-inset-top,0px))}
+}
+
+/* garage */
+#garage{position:fixed;inset:0;z-index:7;display:grid;grid-template-rows:auto 1fr auto;background:radial-gradient(ellipse at 50% 35%,#3a4148 0%,#1b1f23 60%,#0f1214 100%);color:#fff;font-family:Overpass,system-ui,sans-serif}
+#garage[hidden]{display:none!important}
+body.altSet .gTab:not([data-tab=set]){display:none!important}
+body.altSet .gBottom span{visibility:hidden}
+.gTop{display:flex;align-items:center;gap:10px;padding:14px 22px;background:linear-gradient(#0d1012,#0d101200)}
+.gTitle{font-weight:900;font-size:26px;letter-spacing:.04em;margin-right:18px}.gTitle span{color:var(--amber)}
+.gTab{background:#20262b;color:#cfd5d0;border:1px solid #333b40;border-radius:6px;padding:8px 16px;font:800 13px Overpass,sans-serif;letter-spacing:.08em;cursor:pointer}
+.gTab.on{background:var(--amber);color:#111;border-color:var(--amber)}
+.gMoney{margin-left:auto;font:800 16px "Overpass Mono",monospace;color:#9fe0b2;background:#0b0e10;border:1px solid #2c3236;border-radius:6px;padding:6px 12px}
+.gBody{display:grid;grid-template-columns:280px 1fr 320px;gap:16px;padding:0 22px;min-height:0}
+.gList{display:grid;gap:10px;align-content:start;overflow:auto;padding-bottom:10px}
+.gCard{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;text-align:left;background:#161b1f;border:2px solid #2c3236;border-radius:10px;padding:8px;color:#fff;cursor:pointer;font-family:inherit}
+.gCard.sel{border-color:var(--amber);background:#2a2110}.gCard b{font-size:14px;display:block}.gCard small{font-size:11px;color:var(--mute)}
+.gCard canvas{width:64px;height:40px;border-radius:6px;background:#0d1012}
+.gCard .lock{color:#ff9d6b;font-weight:800}.gCard .own{color:#7fe0ab;font-weight:800}
+.gStage{position:relative;min-height:0;border-radius:14px;overflow:hidden;background:#0d1012;border:1px solid #2c3236}
+#gCanvas{width:100%;height:100%;display:block}
+.gStageName{position:absolute;left:18px;top:14px;font-weight:900;font-size:24px;text-shadow:0 2px 8px #000}.gStageName small{display:block;font-size:12px;color:#cfd5d0;font-weight:700}
+.gSide{display:grid;gap:12px;align-content:start;overflow:auto;padding-bottom:10px}
+.gBox{background:#161b1f;border:1px solid #2c3236;border-radius:10px;padding:12px}
+.gBox h3{margin:0 0 10px;font-size:12px;letter-spacing:.14em;color:var(--mute)}
+.gStat{display:grid;grid-template-columns:96px 1fr 38px;gap:8px;align-items:center;font-size:12px;font-weight:700;margin:6px 0}
+.gStat i{height:8px;border-radius:4px;background:#2a3034;overflow:hidden;display:block}.gStat i u{display:block;height:100%;background:linear-gradient(90deg,#ffb000,#ffd36b)}
+.gStat b{font-family:"Overpass Mono",monospace;text-align:right}
+.gBtn{width:100%;padding:13px;border:0;border-radius:8px;background:var(--amber);color:#111;font:900 15px Overpass,sans-serif;letter-spacing:.06em;cursor:pointer}
+.gBtn:disabled{opacity:.45;cursor:not-allowed}.gBtn.ghost{background:#2a3034;color:#fff}
+.gSw{display:flex;flex-wrap:wrap;gap:8px}.gSw button{width:34px;height:34px;border-radius:50%;border:3px solid #0d1012;cursor:pointer;box-shadow:0 0 0 1px #3a4045}.gSw button.sel{box-shadow:0 0 0 3px var(--amber)}
+.gBottom{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;font-size:12px;color:var(--mute)}
+.gSettings{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;overflow:auto;align-content:start;padding-bottom:10px}
+.gRow{display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:center;font-size:13px;font-weight:700;margin:8px 0}
+.gRow small{display:block;font-weight:600;color:var(--mute);font-size:11px}
+.gRow select,.gRow input[type=range]{width:100%;accent-color:var(--amber)}.gRow select{background:#0d1012;color:#fff;border:1px solid #3a4045;border-radius:6px;padding:6px}
+.gRow .val{font-family:"Overpass Mono",monospace;font-size:11px;color:#ffd36b;text-align:right}
+.gToggle{justify-self:end;width:46px;height:24px;border-radius:12px;background:#3a4045;border:0;position:relative;cursor:pointer}.gToggle::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}.gToggle.on{background:#3aa64a}.gToggle.on::after{left:25px}
+#rightC,#miniWrap,#roundBtns,#topC{zoom:var(--hud,1)}
+#sign[hidden]{display:none}
+body.altOn .hud:not(#toasts){display:none!important}
+#liftCab{position:fixed;inset:0;width:100vw;height:100vh;z-index:2;pointer-events:none}#liftCab.on{pointer-events:auto}#altHud.cabv #altDial,#altHud.cabv #altCtl{display:none}#altHud.cabv #altSys{top:104px;left:100px;width:236px;background:rgba(10,12,14,.72);transform:scale(.92);transform-origin:top left}
+#altHud{position:fixed;inset:0;pointer-events:none;z-index:3;font-family:Overpass,system-ui,sans-serif;color:#fff}
+#altHud .aTop{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));background:#0b0900;border:2px solid #2c2a25;border-radius:8px;padding:6px 12px;font-family:"Overpass Mono",monospace;color:#ffb000;text-shadow:0 0 7px rgba(255,176,0,.45);box-sizing:border-box}
+#altHud .aTitle{font-size:10px;font-weight:700;letter-spacing:.08em;opacity:.75}
+#altHud .aPlace{font-size:11px;opacity:.75}
+#altHud .aMsg{font-size:15px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#altHud .aSub{font-size:11.5px;color:#ffd47a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#altDial{position:absolute;right:12px;top:8px;width:190px;height:190px}
+#altHud .aGear{position:absolute;right:14px;top:206px;width:186px;background:rgba(10,12,14,.8);border:1px solid #333a40;border-radius:10px;padding:6px 8px;pointer-events:auto;font:11px Overpass,system-ui,sans-serif}
+#altHud .aGear .gl{font-size:10px;letter-spacing:.08em;opacity:.65;margin:0 2px 4px}#altHud .aGear .gg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#altHud .aGear button{background:#22272c;color:#e3e8ec;border:1px solid #3c444c;border-radius:5px;font:800 13px "Overpass Mono",monospace;padding:4px 0;cursor:pointer}#altHud .aGear button.on{background:#ffb000;color:#111;border-color:#ffb000}
+#altMini{position:absolute;left:16px;top:70px;width:180px;height:180px}
+#altHud .aCtl{width:230px}#altHud .aCtl.low{top:262px}#altHud .aSys .sr kbd{font:800 11px "Overpass Mono",monospace;background:#22272c;border:1px solid #3c444c;border-radius:4px;padding:1px 5px;margin-right:6px;color:#fff}
+#altHud .aSys{position:absolute;left:16px;top:74px;width:250px;background:rgba(10,12,14,.8);border:1px solid #333a40;border-radius:10px;padding:8px 10px;font:12px Overpass,system-ui,sans-serif}
+#altHud .aSys .sh{font-size:10px;letter-spacing:.08em;opacity:.65;margin-bottom:4px}
+#altHud .aSys .sr{display:flex;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:6px;margin:2px 0;border:1px solid transparent}
+#altHud .aSys .sr.on{border-color:#ffb000;background:rgba(255,176,0,.12)}#altHud .aSys .sr b{font-family:"Overpass Mono",monospace;color:#ffd47a}
+#altHud .aCtl.lift{left:auto;right:14px;top:206px}#altHud .rad{font:12px Overpass,sans-serif;line-height:1.5;padding:6px 8px;background:#14202a;border:1px solid #2c4254;border-radius:6px;margin:2px 0 6px;color:#cfe3f2}#altHud .radB{display:flex;gap:6px;margin-top:8px}#altHud .radBtn{flex:1;padding:9px 4px;border-radius:6px;border:1px solid #3a4650;background:#1b2229;color:#aab6c0;font:800 13px Overpass,sans-serif;cursor:pointer;pointer-events:auto}#altHud .radBtn.on{background:#2f8f4a;color:#fff;border-color:#59c27a}#altHud .radBtn[data-m=closed].on{background:#b3332a;border-color:#e0675d}#altHud .liftTab{cursor:pointer;pointer-events:auto}#altHud .liftTab small{opacity:.6}#altHud .stB{font:900 18px Overpass,sans-serif;text-align:center;padding:6px;border-radius:6px;margin:2px 0 6px;letter-spacing:.06em}#altHud .stB.go{background:#1f6b32}#altHud .stB.st{background:#5b6269}#altHud .stB.bad{background:#b3261e;animation:lblink 1s infinite}#altHud .alr{margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(179,38,30,.35);border:1px solid #d8322a;font-size:12px}@keyframes lblink{50%{opacity:.6}}
+#altHud .aSys .bar{height:5px;background:#2a3036;border-radius:3px;margin:2px 6px 4px;overflow:hidden}#altHud .aSys .bar i{display:block;height:100%;background:#3aa0ff}
+#altHud .aSys .kh{font-size:10.5px;opacity:.7;margin-top:6px;line-height:1.35}
+#altHud .aSpd{position:absolute;right:20px;bottom:20px;background:rgba(10,12,14,.75);border:1px solid #333a40;border-radius:12px;padding:8px 18px;text-align:center}
+#altHud .aSpd b{display:block;font-size:46px;line-height:1;font-family:"Overpass Mono",monospace}#altHud .aSpd span{font-size:12px;opacity:.7}
+#altHud .aMoney{position:absolute;left:16px;top:14px;background:rgba(10,12,14,.72);border:1px solid #333a40;border-radius:8px;padding:5px 10px}
+#altHud .aMoney small{display:block;font-size:10px;opacity:.65;letter-spacing:.08em}#altHud .aMoney b{font-family:"Overpass Mono",monospace;color:#7fe0ab}
+#altHud .aHelp{position:absolute;left:16px;bottom:16px;max-width:calc(100vw - 220px);background:rgba(10,12,14,.65);border-radius:8px;padding:6px 10px;font-size:12px;opacity:.9}
+.vehTitle{margin-top:18px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.vehRow{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+.vehBtn{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:8px;border:1px solid #2c3236;background:#161a1d;color:#fff;cursor:pointer;font-family:inherit}
+.vehBtn b{font-size:24px;line-height:1}.vehBtn span{font-weight:800;font-size:13px}.vehBtn small{font-size:10px;color:var(--mute);text-align:center}
+.vehBtn:hover{border-color:var(--amber)}.vehBtn.sel{border-color:var(--amber);background:#2a2210}
+#pauseOv.alt .modeRow,#pauseOv.alt #quitBtn{display:none}
+@media (max-width:560px){.vehRow{grid-template-columns:repeat(3,1fr)}}
+#radio{box-sizing:border-box;width:min(470px,calc(100vw - 560px));min-width:300px;background:linear-gradient(#2a2d31,#16181b);border:1px solid #3c4148;border-radius:9px;box-shadow:0 5px 16px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);padding:5px 7px 6px}
+#radio .rLcd{background:#0b0900;border:1px solid #000;border-radius:4px;padding:3px 8px 4px;color:#ffb000;font-family:"Overpass Mono",monospace;overflow:hidden;white-space:nowrap;text-shadow:0 0 7px rgba(255,176,0,.45)}
+#radio .rTop{display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;opacity:.7;letter-spacing:.06em}
+#radio .rNow{font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+#radio .rNav{font-size:11px;font-weight:700;opacity:.9;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
+#radio .rMsgW{overflow:hidden;height:17px;border-top:1px dashed rgba(255,176,0,.25);margin-top:2px;padding-top:1px}
+#radio .rMsg{display:inline-block;font-size:12px;font-weight:700;color:#ffd47a;padding-left:100%;animation:rScroll 13s linear infinite}
+@keyframes rScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+#radio .rSign{font-size:10px;color:#ffb000;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+#radio.flash .rLcd{box-shadow:0 0 14px rgba(255,176,0,.9);transition:box-shadow .3s}
+#radio .rBtns{display:flex;gap:5px;margin-top:5px}
+#radio .rBtns button{flex:1;background:#30353b;color:#e3e8ec;border:1px solid #4a5058;border-bottom-width:3px;border-radius:5px;font:800 10px Overpass,system-ui,sans-serif;letter-spacing:.04em;padding:4px 2px;cursor:pointer}
+#radio .rBtns button.on{background:#ffb000;color:#1b1400;border-color:#c98a00}
+#radio .rBtns button.np.on{background:#d8262b;color:#fff;border-color:#9b1a1e}
+@media (max-width:860px){#radio{width:calc(100vw - 440px);min-width:220px}#radio .rBtns button{font-size:8.5px}}
+#fpsBox{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:3;font:700 11px "Overpass Mono",monospace;color:#9fe0b2;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:4px;pointer-events:none}
+@media (max-width:1000px){.gBody{grid-template-columns:1fr;overflow:auto}.gStage{height:300px}}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(10,12,13,.62);backdrop-filter:blur(3px);padding-inline:16px}
+.card{width:min(560px,100%);background:#0e1113;border:1px solid #2c3236;border-radius:12px;padding:24px;box-sizing:border-box;max-height:calc(100% - 32px);overflow:auto}
+.card h1{margin:0;font-weight:900;font-size:clamp(38px,8vw,60px);line-height:.95;letter-spacing:-.02em;display:flex;align-items:center;gap:14px}
+.card h1 span{display:inline-grid;place-items:center;width:1.1em;height:1.1em;border-radius:8px;background:#1f8a5b;font-size:.8em}
+.card p{color:var(--mute);line-height:1.5;margin:12px 0 0;max-width:60ch}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:16px 0 0;font-size:14px}
+.keys kbd{font-family:"Overpass Mono",monospace;font-size:12px;background:#20262a;border:1px solid #333b40;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.keys dt{text-align:right}.keys dd{margin:0;color:#cfd5d0}
+.go{margin-top:20px;width:100%;padding:14px;border:0;border-radius:8px;background:var(--amber);color:#111;font-weight:900;font-size:17px;letter-spacing:.04em;cursor:pointer}
+.go.sec{background:#2a3034;color:var(--ink);margin-top:10px}
+.stats{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin-top:18px;font-size:15px}
+.stats b{font-family:"Overpass Mono",monospace;text-align:right;font-variant-numeric:tabular-nums}
+#grade{font-size:72px;font-weight:900;color:var(--amber);line-height:1;margin-top:12px}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}#excl.show{animation:none}}
+.aHelp:empty{display:none}</style>
+
+<canvas id="c"></canvas>
+
+<div class="hud" id="miniWrap">
+  <canvas id="mini" width="300" height="300"></canvas>
+  <button class="zb" id="zOut" type="button" aria-label="Dézoomer la carte">−</button>
+  <button class="zb" id="zIn" type="button" aria-label="Zoomer la carte">+</button>
+  <button class="zb" id="zFit" type="button" aria-label="Zoom par défaut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg></button>
+  <div id="chips">
+    <div class="chip"><small>Heure</small><b id="clock">07:42:00</b></div>
+    <div class="chip"><small>Budget</small><b id="money">100,00 €</b></div>
+  </div>
+</div>
+
+<div class="hud" id="roundBtns">
+  <button class="rb" id="bKey" type="button" aria-label="Démarrer ou couper le moteur (E)" title="Moteur (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4.5"/><circle cx="12" cy="7" r="1.2" fill="currentColor"/><path d="M12 11.5V22M12 16.5h3.5M12 19.5h2.5"/></svg></button>
+  <button class="rb" id="bLim" type="button" aria-label="Limiteur 50 km/h (K)" title="Limiteur 50 km/h (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><path d="M3 8l2 1M21 8l-2 1M12 5v2"/><path d="M8 21h8"/></svg></button>
+  <button class="rb" id="bCam" type="button" aria-label="Changer de vue (C)" title="Vue (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3z"/></svg></button>
+  <button class="rb" id="bReset" type="button" aria-label="Replacer le bus sur la ligne (Retour arrière)" title="Replacer le bus (⌫)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4.5H15"/></svg></button>
+</div>
+
+<div class="hud" id="topC">
+  <div id="topBar">
+  <button id="exitBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3H5v18h5"/><path d="M14 8l4 4-4 4M18 12H9"/></svg>QUITTER</button>
+  <button class="tb" id="searchBtn" type="button" aria-label="Rechercher une ville" title="Rechercher une ville"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>RECHERCHER</button>
+  <button class="tb" id="linesBtn" type="button" aria-label="Lignes de bus de la ville" title="Lignes de bus de la ville"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 17v3M16 17v3"/><circle cx="8" cy="14" r="1" fill="currentColor"/><circle cx="16" cy="14" r="1" fill="currentColor"/></svg>LIGNES</button>
+  <button class="tb" id="musicBtn" type="button" aria-label="Choisir une musique MP3" title="Choisir un MP3 sur votre ordinateur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>MUSIQUE</button>
+  <button class="tb" id="playBtn" type="button" hidden aria-label="Lancer la musique"></button>
+  <span id="musicName"></span>
+  <button class="tb" id="garageBtn" type="button" aria-label="Garage et paramètres (V)" title="Garage et paramètres (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-7h10v7M7 16h10"/></svg>GARAGE</button>
+  <button class="tb" id="muteBtn" type="button" aria-label="Réglages du son" title="Réglages du son"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <input type="file" id="musicFile" accept=".mp3,audio/mpeg,audio/*" hidden>
+  <input type="file" id="engineFile" accept="audio/*,.mp3,.wav,.ogg" hidden>
+  </div>
+  <div id="searchPanel" hidden>
+    <input id="searchInput" type="text" autocomplete="off" spellcheck="false" placeholder="Ville ou village de France…" aria-label="Rechercher une ville ou un village">
+    <p id="searchFrom"></p>
+    <div id="searchResults"></div>
+    <button class="tb" id="homeBtn" type="button">Retour au dépôt de la ligne 7 (Marseille)</button>
+  </div>
+  <div id="soundPanel" hidden>
+    <div class="spRow"><label for="volMusic">Musique</label><input id="volMusic" type="range" min="0" max="100" value="70"><b id="volMusicV">70</b></div>
+    <div class="spRow"><label for="volSfx">Effets</label><input id="volSfx" type="range" min="0" max="100" value="90"><b id="volSfxV">90</b></div>
+    <div class="spRow"><label for="volEng">Moteur</label><input id="volEng" type="range" min="0" max="150" value="100"><b id="volEngV">100</b></div>
+    <label class="spChk"><input id="sfxMute" type="checkbox"> Couper les effets (M)</label>
+    <div class="spBtns"><button class="tb" id="engLoad" type="button">Charger un son de moteur…</button><button class="tb" id="engReset" type="button" hidden>Son d'origine</button></div>
+    <p id="engName"></p>
+  </div>
+  <div id="stopRow">
+    <div id="radio" role="group" aria-label="Radio de bord, itinéraire et girouette">
+      <div class="rLcd"><div class="rTop"><span>RADIO RÉSEAU · 98.7 FM</span><span id="rClock">--:--</span></div>
+        <div class="rNow" id="rNow">—</div>
+        <div class="rNav" id="rNav">—</div>
+        <div class="rMsgW"><span class="rMsg" id="rMsg">—</span></div>
+        <div class="rSign" id="rSign">GIROUETTE : —</div></div>
+      <div class="rBtns"><button type="button" data-m="name">NOM DE LIGNE</button><button type="button" data-m="num">N° DE LIGNE</button><button type="button" class="np" data-m="nopax">SANS VOYAGEURS</button></div>
+    </div>
+    <div id="sign" hidden>
+      <div class="led" id="stopName">Prochain arrêt</div>
+      <div class="led" id="stopInfo">—</div>
+      <div class="led" id="turnInfo">—</div>
+    </div>
+    <button id="doorBtn" type="button" aria-label="Ouvrir ou fermer les portes" title="Portes (O)">
+      <svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="28" height="28" rx="3"/>
+      <g class="lp"><rect x="7" y="7" width="9" height="20" rx="1"/><line x1="11.5" y1="11" x2="11.5" y2="23"/></g>
+      <g class="rp"><rect x="18" y="7" width="9" height="20" rx="1"/><line x1="22.5" y1="11" x2="22.5" y2="23"/></g></svg>
+    </button>
+  </div>
+</div>
+
+<div class="hud" id="rightC">
+  <div id="gaugeRow">
+    <div id="excl" title="Plus de 50 km/h sans la 6e">!</div>
+    <canvas id="fuel" width="92" height="184"></canvas>
+    <canvas id="speedo" width="380" height="380"></canvas>
+  </div>
+  <div id="apPanel">
+    <div class="ph"><span class="unit">PILOTE AUTO</span><button id="apBtn" type="button" title="Pilote automatique (touche A)">A · OFF</button></div>
+    <div class="apRow"><input id="apSpeed" type="range" min="40" max="130" step="5" value="90" aria-label="Vitesse moyenne du pilote automatique"><b id="apSpeedV">90 km/h</b></div>
+    <span class="unit" id="apState">Disponible sur l'autoroute</span>
+  </div>
+  <div id="pwrPanel" hidden>
+    <div class="ph"><span class="unit">CONSIGNE PUISSANCE</span><b id="pwrVal">0 kW</b></div>
+    <div id="pwrBar"><div id="pwrFill"></div><div id="pwrZero"></div></div>
+    <span class="unit">Z +10 kW · S −10 kW · ESPACE : freiner et remettre à 0</span>
+  </div>
+  <div id="iconRow">
+    <button class="ib" id="bHorn" type="button" aria-label="Klaxon (H)" title="Klaxon (H)"><svg viewBox="0 0 34 30" fill="currentColor"><path d="M3 11h5l9-6v20l-9-6H3z"/><path d="M22 10a7 7 0 0 1 0 10M26 7a11 11 0 0 1 0 16" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+    <button class="ib on" id="bPred" type="button" aria-label="Prédicteur de trajectoire en roue libre (T)" title="Prédicteur de trajectoire en roue libre (T)"><svg viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 26C10 16 18 10 30 6" stroke-dasharray="4 3"/><circle cx="6" cy="26" r="3" fill="currentColor"/><path d="M24 4l6 2-2 6"/></svg></button>
+    <button class="ib" id="bLights" type="button" aria-label="Phares (L)" title="Phares (L)"><svg viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M16 5c-7 0-10 4-10 10s3 10 10 10z"/><path d="M20 8h10M20 13h10M20 18h10M20 23h10"/></svg></button>
+  </div>
+  <div id="assist">
+    <button class="ab" data-a="tcs" type="button" title="Antipatinage">TCS</button>
+    <button class="ab" data-a="abs" type="button" title="Antiblocage des roues">ABS</button>
+    <button class="ab" data-a="esp" type="button" title="Contrôle de stabilité">ESP</button>
+    <button class="ab" data-a="sh" type="button" title="Aide à la direction">SH</button>
+  </div>
+  <div id="shRow"><div id="shBar"><div id="shFill"></div><span>AIDE DIRECTION</span><input id="shRange" type="range" min="0" max="1" step="0.1" value="0.7" aria-label="Aide à la direction"></div><b id="shVal">0,7</b></div>
+  <label id="csRow"><input id="csChk" type="checkbox" checked> RETOUR AUTO DU VOLANT</label>
+  <label id="stRow" style="display:flex;align-items:center;gap:6px;width:204px;font-size:10px;font-weight:800;letter-spacing:.05em;color:#e8ece9;text-shadow:0 1px 2px #000;cursor:pointer"><input id="stChk" type="checkbox" style="accent-color:var(--bar);width:15px;height:15px;margin:0"> VOLANT : +5° PAR APPUI ←/→</label>
+  <div id="gearPanel">
+    <div class="col" style="justify-items:center"><span class="unit" id="gearUnit">RAPPORT</span></div>
+    <div id="gearBox"><button data-g="1" type="button">1</button><button data-g="2" type="button">2</button><button data-g="3" type="button">3</button><button data-g="0" type="button">N</button><button data-g="4" type="button">4</button><button data-g="5" type="button">5</button><button data-g="6" type="button">6</button><button data-g="-1" type="button">R</button></div>
+  </div>
+  <div id="energyPanel" hidden>
+    <div class="epHead"><span>H₂ → PILE → BATT. → MOTEUR</span><b id="epFlow">VEILLE</b></div>
+    <div class="epRow"><span class="unit">HYDROGÈNE</span><b id="epH2">8,0 kg</b></div>
+    <div class="epRow"><span class="unit">PILE À COMB.</span><b id="epFc">0 kW</b></div>
+    <div class="epRow"><span class="unit">BATTERIE</span><div class="epBar"><div id="epBat"></div></div><b id="epBatV">70 %</b></div>
+    <div class="epRow"><span class="unit">MOTEUR</span><b id="epMot">0 kW</b></div>
+  </div>
+  <div id="paxPanel">
+    <div class="col"><span class="unit">VOYAGEURS</span><div id="pax">0/120</div><span class="unit" id="paxTot">TOTAL 0</span></div>
+    <div class="col"><span class="unit">CONFORT</span><div id="comfortBar"><div id="comfortFill"></div></div></div>
+  </div>
+</div>
+
+<div id="flash"></div>
+<div id="fpsBox" hidden></div>
+<canvas id="liftCab" hidden></canvas>
+<div id="altHud" hidden>
+  <div class="aTop"><div class="aTitle" id="altTitle"></div><div class="aPlace" id="altPlace"></div><div class="aMsg" id="altMsg"></div><div class="aSub" id="altSub"></div></div>
+  <canvas id="altDial" width="380" height="380"></canvas>
+  <div class="aSys" id="altSys" hidden></div>
+  <div class="aGear" id="altGear" hidden></div>
+  <div class="aSys aCtl" id="altCtl" hidden></div>
+  <canvas id="altMini" width="360" height="360" hidden></canvas>
+  <div class="aMoney"><small>BUDGET</small><b id="altMoney"></b></div>
+  <div class="aHelp" id="altHelp"></div>
+</div>
+<div id="garage" hidden role="dialog" aria-modal="true" aria-label="Garage">
+  <div class="gTop"><div class="gTitle">GARAGE <span>CONDUCTEUR</span></div>
+    <button class="gTab on" data-tab="bus" type="button">BUS</button><button class="gTab" data-tab="paint" type="button">PEINTURE</button><button class="gTab" data-tab="set" type="button">PARAMÈTRES</button>
+    <div class="gMoney" id="gMoney">0 €</div></div>
+  <div class="gBody" id="gBody">
+    <div class="gList" id="gList"></div>
+    <div class="gStage"><canvas id="gCanvas"></canvas><div class="gStageName" id="gName"></div></div>
+    <div class="gSide" id="gSide"></div>
+    <div class="gSettings" id="gSettings" hidden></div>
+  </div>
+  <div class="gBottom"><span>Glissez sur le bus pour le faire tourner · la partie est en pause</span><button class="gBtn ghost" id="gClose" type="button" style="width:auto;padding:10px 22px">RETOUR AU VOLANT · V</button></div>
+</div>
+<div class="hud" id="policeBar" hidden></div>
+<div class="hud" id="prompt" hidden></div>
+<div class="hud" id="predWarn" hidden></div>
+<div class="hud" id="predInfo" hidden></div>
+<div class="hud" id="toasts"></div>
+
+<div id="touch">
+  <div class="pad" id="padL"><button data-k="left" type="button" aria-label="Gauche">◀</button><button data-k="right" type="button" aria-label="Droite">▶</button></div>
+  <div class="pad" id="padR"><button class="p" data-k="down" type="button">RECUL</button><button class="p" data-k="brake" type="button">FREIN</button><button class="p" data-k="up" type="button">GAZ</button></div>
+</div>
+
+<div class="ov" id="startOv">
+  <div class="card">
+    <h1><span>CV</span>Conducteur de véhicule</h1>
+    <p>Installez-vous au poste de conduite d'un bus urbain de 12 mètres. Démarrez le moteur, passez les rapports et desservez les arrêts de la ligne : collez-vous au trottoir dans la zone jaune, ouvrez les portes, respectez l'horaire. Au-delà de 50 km/h sans la 6e, un « ! » s'affiche.</p>
+    <dl class="keys">
+      <dt><kbd>E</kbd> ou clé</dt><dd>Démarrer / couper le moteur</dd>
+      <dt><kbd>Z</kbd> <kbd>↑</kbd></dt><dd>Accélérer (en commande par puissance : Z +10 kW, S −10 kW par appui)</dd>
+      <dt><kbd>↓</kbd> <kbd>S</kbd></dt><dd>Reculer (freine d'abord si le bus avance)</dd>
+      <dt><kbd>Espace</kbd></dt><dd>Freiner</dd>
+      <dt><kbd>Q</kbd> <kbd>D</kbd> <kbd>← →</kbd></dt><dd>Tourner</dd>
+      <dt><kbd>1</kbd>…<kbd>6</kbd> <kbd>0</kbd> <kbd>R</kbd></dt><dd>Rapports 1 à 6, point mort, marche arrière</dd>
+      <dt><kbd>O</kbd> ou icône</dt><dd>Ouvrir / fermer les deux portes</dd>
+      <dt><kbd>C</kbd></dt><dd>Vue cabine, extérieure ou de dessus</dd>
+      <dt><kbd>L</kbd> <kbd>K</kbd> <kbd>H</kbd></dt><dd>Phares · limiteur 50 km/h · klaxon</dd>
+      <dt><kbd>A</kbd></dt><dd>Pilote automatique sur l'autoroute (vitesse moyenne réglable)</dd>
+      <dt><kbd>T</kbd></dt><dd>Prédicteur de trajectoire (version Stéphan seulement)</dd>
+      <dt><kbd>⌫</kbd> <kbd>P</kbd> <kbd>M</kbd></dt><dd>Replacer le bus · pause · son</dd>
+    </dl>
+    <div class="verGrid" role="group" aria-label="Version et bus">
+      <div class="verCol"><div class="verHead">Version Marius<small>Sans prédiction de trajectoire</small></div>
+        <button class="busPick" data-ver="new" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+        <button class="busPick" data-ver="new" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+      <div class="verCol"><div class="verHead">Version Stéphan<small>Avec la ligne de prédiction</small></div>
+        <button class="busPick" data-ver="old" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+        <button class="busPick" data-ver="old" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+    </div>
+    <div class="modeRow" role="group" aria-label="Mode de commande">
+      <button class="ctrlBtn sel" data-ctrl="hold" type="button"><b>Commande classique</b><small>Z / ↑ maintenu pour accélérer, S / ↓ pour reculer</small></button>
+      <button class="ctrlBtn" data-ctrl="power" type="button"><b>Commande par puissance</b><small>Z : +10 kW · S : −10 kW à chaque appui (sous 0 = ralentisseur)</small></button>
+    </div>
+    <button class="go" id="startBtn" type="button">Prendre le service</button>
+    <button class="go" id="reelBtn" type="button" style="margin-top:8px;background:#2e9e4f" onclick="location.href='reel.html'">France réelle — Ceyreste (essai : relief, routes, bâtiments réels)</button>
+    <div id="impOpts" style="margin-top:10px;display:grid;gap:8px">
+      <div style="font-weight:800;font-size:13px;opacity:.8">Réglages du service pour le plan importé</div>
+      <div class="verGrid" role="group" aria-label="Version et bus">
+        <div class="verCol"><div class="verHead">Version Marius<small>Sans prédiction de trajectoire</small></div>
+          <button class="iOpt" data-ver="new" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+          <button class="iOpt" data-ver="new" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+        <div class="verCol"><div class="verHead">Version Stéphan<small>Avec la ligne de prédiction</small></div>
+          <button class="iOpt" data-ver="old" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+          <button class="iOpt" data-ver="old" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+      </div>
+      <div class="modeRow" role="group" aria-label="Mode de commande">
+        <button class="iCtl sel" data-ctrl="hold" type="button"><b>Commande classique</b><small>Z / ↑ maintenu pour accélérer, S / ↓ pour reculer</small></button>
+        <button class="iCtl" data-ctrl="power" type="button"><b>Commande par puissance</b><small>Z : +10 kW · S : −10 kW à chaque appui</small></button>
+      </div>
+    </div>
+    <style>.iOpt,.iCtl{display:grid;gap:2px;text-align:left;padding:9px 11px;border-radius:8px;border:1px solid #333b40;background:#181d21;color:#fff;cursor:pointer;font-family:inherit}.iOpt small,.iCtl small{font-size:11px;opacity:.7}.iOpt.sel{border-color:#22c55e;background:#10261a}.iCtl.sel{border-color:#ffb000;background:#2a2110}</style>
+    <div id="impLines" style="display:none"><div style="font-weight:800;font-size:13px;opacity:.8;margin:8px 0 4px">Ligne à conduire</div><div id="impLinesList" style="display:grid;gap:6px"></div></div>
+    <button class="go" id="impBtn" type="button" style="margin-top:8px;background:#2a6fb0">Importer un plan (JSON)</button>
+    <input type="file" id="impFile" accept=".json,application/json" style="display:none">
+    <div id="impMsg" style="margin-top:6px;font-size:13px;color:#fdd"></div>
+    <script>
+    (function(){var O={ver:'new',mode:'diesel',ctrl:'hold',line:''};
+    function paint(){document.querySelectorAll('.iOpt').forEach(function(x){x.classList.toggle('sel',x.dataset.ver===O.ver&&x.dataset.mode===O.mode)});document.querySelectorAll('.iCtl').forEach(function(x){x.classList.toggle('sel',x.dataset.ctrl===O.ctrl)})}
+    document.querySelectorAll('.iOpt').forEach(function(x){x.onclick=function(){O.ver=x.dataset.ver;O.mode=x.dataset.mode;paint()}});
+    document.querySelectorAll('.iCtl').forEach(function(x){x.onclick=function(){O.ctrl=x.dataset.ctrl;paint()}});paint();
+    var b=document.getElementById('impBtn'),f=document.getElementById('impFile'),m=document.getElementById('impMsg');
+    b.onclick=function(){f.click()};
+    f.onchange=function(){var fl=f.files[0];if(!fl)return;var r=new FileReader();
+    r.onload=function(){var t=r.result,P;try{P=JSON.parse(t)}catch(e){m.textContent='Fichier non valide.';return}
+    if(!P||!Array.isArray(P.objs)){m.textContent='Ce fichier n\u2019est pas un plan de ville.';return}
+    var LN=(P.objs||[]).filter(function(o){return o.t==='line'&&o.pts&&o.pts.length>1});
+    function go(){var q=indexedDB.open('ligne7',1);q.onupgradeneeded=function(){q.result.createObjectStore('kv')};
+    q.onerror=function(){m.textContent='Import impossible.'};
+    q.onsuccess=function(){var tx=q.result.transaction('kv','readwrite');tx.objectStore('kv').put(t,'plan');tx.oncomplete=function(){try{localStorage.setItem('ligne7.import.opts',JSON.stringify(O))}catch(e){}location.href='reel.html?custom=1'};tx.onerror=function(){m.textContent='Plan trop gros pour être importé.'}};}
+    var box=document.getElementById('impLinesList'),wrap=document.getElementById('impLines');
+    if(LN.length>1){wrap.style.display='block';box.innerHTML='';
+      LN.sort(function(a,b){return String(a.num).localeCompare(String(b.num))}).forEach(function(l){var bt=document.createElement('button');bt.type='button';bt.className='iOpt';bt.innerHTML='<b>Ligne '+l.num+'</b><small>'+(l.name||'')+'</small>';bt.onclick=function(){O.line=String(l.num);go()};box.appendChild(bt)});m.textContent='Choisis la ligne à conduire.'}
+    else go();
+    };
+    r.readAsText(fl);f.value=''}})();
+    </script>
+  </div>
+</div>
+
+<div class="ov" id="linesDlg" hidden role="dialog" aria-modal="true" aria-labelledby="linesTitle">
+  <div class="card">
+    <h1 id="linesTitle" style="font-size:clamp(26px,5.5vw,38px)">Lignes de bus</h1>
+    <p>Choisissez une ligne : arrêts, voyageurs, ronds-points et station-service comme sur la ligne 7.</p>
+    <div id="linesList"></div>
+    <button class="go sec" id="linesClose" type="button">Plus tard</button>
+  </div>
+</div>
+<div class="ov" id="fuelDlg" hidden role="dialog" aria-modal="true" aria-labelledby="fdTitle">
+  <div class="card">
+    <h1 id="fdTitle" style="font-size:clamp(28px,6vw,40px)">Réservoir presque vide</h1>
+    <div class="fdInfo"><span id="fdLevel"></span><span id="fdPrice"></span><b id="fdCost"></b><span id="fdBudget"></span></div>
+    <div class="fdBtns"><button class="go" id="fdFill" type="button">Faire le plein</button><button class="go sec" id="fdGo" type="button">Continuer</button></div>
+  </div>
+</div>
+<div class="ov" id="pauseOv" hidden>
+  <div class="card"><h1>Pause</h1><p>Le bus vous attend.</p>
+    <div class="modeRow three" role="group" aria-label="Motorisation">
+      <button class="modeBtn sel" data-mode="diesel" type="button"><b>Diesel</b><small>Boîte manuelle 6 rapports</small></button>
+      <button class="modeBtn" data-mode="h2" type="button"><b>Hydrogène</b><small>Pile à combustible + batterie</small></button>
+      <button class="modeBtn" data-mode="e10" type="button"><b>Essence E10</b><small>SP95-E10 · 6 rapports</small></button>
+    </div>
+    <div class="modeRow" role="group" aria-label="Mode de commande">
+      <button class="ctrlBtn sel" data-ctrl="hold" type="button"><b>Classique</b><small>Touche maintenue</small></button>
+      <button class="ctrlBtn" data-ctrl="power" type="button"><b>Par puissance</b><small>Z / S : ±10 kW</small></button>
+    </div>
+    <div class="vehTitle">Changer de véhicule</div>
+    <div class="vehRow" role="group" aria-label="Changer de véhicule">
+      <button class="vehBtn" data-veh="bus" type="button"><b>🚌</b><span>Bus</span><small>Dépôt ligne 7</small></button>
+      <button class="vehBtn" data-veh="boat" type="button"><b>⛴</b><span>Bateau</span><small>Terminal maritime</small></button>
+      <button class="vehBtn" data-veh="train" type="button"><b>🚆</b><span>Train</span><small>Gare</small></button>
+      <button class="vehBtn" data-veh="metro" type="button"><b>🚇</b><span>Métro</span><small>Station</small></button>
+      <button class="vehBtn" data-veh="truck" type="button"><b>🚛</b><span>Camion</span><small>Terminal conteneurs</small></button>
+      <button class="vehBtn" data-veh="lift" type="button"><b>🚡</b><span>Télésiège</span><small>Station de ski</small></button>
+      <button class="vehBtn" data-veh="plane" type="button"><b>✈️</b><span>Avion</span><small>Aéroport des Alpes</small></button>
+    </div>
+    <button class="go" id="resumeBtn" type="button">Reprendre</button>
+    <button class="go sec" id="quitBtn" type="button">Terminer le service</button></div>
+</div>
+
+<div class="ov" id="endOv" hidden>
+  <div class="card">
+    <h1><span>7</span>Terminus</h1>
+    <p id="endLine">Fin de service sur la ligne 7. Voici votre feuille de route.</p>
+    <div id="grade">A</div>
+    <div class="stats" id="stats"></div>
+    <div class="verGrid" role="group" aria-label="Version et bus">
+      <div class="verCol"><div class="verHead">Version Marius<small>Sans prédiction de trajectoire</small></div>
+        <button class="busPick" data-ver="new" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+        <button class="busPick" data-ver="new" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+      <div class="verCol"><div class="verHead">Version Stéphan<small>Avec la ligne de prédiction</small></div>
+        <button class="busPick" data-ver="old" data-mode="diesel" type="button"><b>Bus diesel</b><small>6 cylindres · boîte 6 rapports · 100 L</small></button>
+        <button class="busPick" data-ver="old" data-mode="h2" type="button"><b>Bus hydrogène</b><small>Pile à combustible · batterie · moteur électrique</small></button></div>
+    </div>
+    <button class="go" id="againBtn" type="button">Reprendre le service</button>
+  </div>
+</div>
+
+<script src="three.min.js"></script><script src="communes.js"></script>
+<script src="wheel.js"></script><script src="game.js"></script>
+
+</body>
+</html>
